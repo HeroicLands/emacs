@@ -647,6 +647,11 @@ make info      # makeinfo --no-split -o info/heroiclands.info doc/heroiclands.te
 `make` alone does the same. The built `info/heroiclands.info` is **not
 committed** — it is generated, so clone-then-`make` is the install.
 
+`make clean` deletes the generated files: every `*.elc` in the checkout's top
+directory and `info/heroiclands.info`. It leaves the sources and the `info/`
+directory in place, and the next `make compile` or `make` regenerates what it
+removed.
+
 If `makeinfo` is missing, install GNU Texinfo (`brew install texinfo`,
 `apt install texinfo`). Its own manual is the reference for the source format:
 
