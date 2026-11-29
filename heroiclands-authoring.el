@@ -199,6 +199,12 @@ See Info node `(heroiclands)Authoring Markup'."
       (setq column (+ column (if (= char ?\t) (- 4 (% column 4)) 1))))
     column))
 
+(defconst heroiclands-authoring--verse-opener-regexp
+  (concat "\\` *:::\\(?:verse\\(?:[ \t]\\|\\'\\)"
+          "\\|[ \t]+{\\(?:[^}\n]*[ \t]\\)?\\.verse\\(?:[ \t}]\\|\\'\\)\\)")
+  "Match the opening line of a verse div, after any quote prefix.
+The forms are `:::verse {...}' and `::: {.verse ...}'.")
+
 (defun heroiclands-authoring--literal-mask ()
   "Return a string with literal source ranges replaced by spaces.
 Positions correspond to the widened buffer.  Recognize YAML frontmatter,
@@ -207,7 +213,7 @@ Markdown dependency.  Newlines are kept to preserve line boundaries."
   (let ((source (buffer-substring-no-properties (point-min) (point-max))))
     (with-temp-buffer
       (insert source)
-      (let ((mask (copy-sequence source)) (fence nil) (yaml nil)
+      (let ((mask (copy-sequence source)) (fence nil) (vdiv nil) (yaml nil)
             (list-indents nil) (list-gap nil))
         (cl-labels ((hide (beg end)
                       (put-text-property (1- beg) (1- end) 'heroiclands-literal t mask)
@@ -242,23 +248,29 @@ Markdown dependency.  Newlines are kept to preserve line boundaries."
                 (hide beg end)
                 (when (and (> beg 1) (string-match-p "\\`\\(?:---\\|\\.\\.\\.\\)[ \t]*\\'" line))
                   (setq yaml nil)))
+               (vdiv
+                (when (string-match-p "\\` *:::[ \t]*\\'" unquoted)
+                  (put-text-property (1- (nth 0 vdiv)) (1- end)
+                                     'heroiclands-verse-end end mask)
+                  (when (nth 1 vdiv)
+                    (put-text-property (1- (nth 0 vdiv)) (1- end)
+                                       'heroiclands-nested-verse t mask))
+                  (hide beg end)
+                  (setq vdiv nil)))
                (fence
-                (unless (nth 2 fence) (hide beg end))
+                (hide beg end)
                 (when (string-match-p (concat "\\`[ \t]*" (regexp-quote (nth 0 fence))
                                               "\\{" (number-to-string (nth 1 fence)) ",\\}[ \t]*\\'") unquoted)
-                  (when (nth 2 fence)
-                    (put-text-property (1- (nth 3 fence)) (1- end)
-                                       'heroiclands-poetry-end end mask)
-                    (when (nth 4 fence)
-                      (put-text-property (1- (nth 3 fence)) (1- end)
-                                         'heroiclands-nested-poetry t mask))
-                    (hide beg end))
                   (setq fence nil)))
+               ((string-match-p heroiclands-authoring--verse-opener-regexp
+                                (replace-regexp-in-string
+                                 "\\`\\(?:[ \t]*\\(?:[-+*]\\|[0-9]+[.)]\\)[ \t]+\\|[ \t]*>[ \t]?\\)+"
+                                 "" unquoted))
+                (setq vdiv (list beg (or list-indents (not (equal line unquoted)))))
+                (hide beg end))
                ((string-match "\\`[ ]\\{0,3\\}\\(`\\{3,\\}\\|~\\{3,\\}\\)" unquoted)
                 (let ((run (match-string 1 unquoted)))
-                  (setq fence (list (substring run 0 1) (length run)
-                                    (string-match-p "\\`[ ]\\{0,3\\}[`~]+poetry\\(?:[ \t]\\|\\'\\)" unquoted)
-                                    beg (or list-indents (not (equal line unquoted))))))
+                  (setq fence (list (substring run 0 1) (length run))))
                 (hide beg end))
                ((string-match "\\`[ \t]+" unquoted)
                 (let ((indent (heroiclands-authoring--indent-width (match-string 0 unquoted))))
@@ -267,9 +279,9 @@ Markdown dependency.  Newlines are kept to preserve line boundaries."
                   (when (>= indent (+ 4 (or (car list-indents) 0)))
                     (hide beg end))))))
             (forward-line 1))
-          (when (and fence (nth 2 fence))
-            (put-text-property (1- (nth 3 fence)) (length mask)
-                               'heroiclands-unclosed-poetry t mask))
+          (when vdiv
+            (put-text-property (1- (nth 0 vdiv)) (length mask)
+                               'heroiclands-unclosed-verse t mask))
           ;; Scan the block-masked text so comment and code delimiters
           ;; inside fenced code cannot leak out and hide ordinary prose.
           (erase-buffer)
@@ -303,12 +315,12 @@ Markdown dependency.  Newlines are kept to preserve line boundaries."
 
 (defun heroiclands-authoring--paragraph-end (mask)
   "Move to a safe top-level definition position after this block.
-MASK records poetry fences.  Lists and quotes include their continuation
+MASK records verse divs.  Lists and quotes include their continuation
 paragraphs so the definition cannot become part of the enclosing block."
-  (let ((poetry (get-text-property (1- (point)) 'heroiclands-poetry-end mask))
+  (let ((verse (get-text-property (1- (point)) 'heroiclands-verse-end mask))
         (quote-start (heroiclands-authoring--quote-start)))
     (cond
-     (poetry (goto-char poetry))
+     (verse (goto-char verse))
      (quote-start
       (goto-char quote-start)
       (let ((gap nil) (last-end (line-end-position)) (done nil))
@@ -372,8 +384,8 @@ literal code, HTML comments and YAML frontmatter.  Existing references
 beside the word precede the new reference; punctuation follows it.
 On whitespace or punctuation, insert exactly at point.  The definition
 starts the next top-level paragraph after the current paragraph, with
-point ready for its text.  Literal contexts, unclosed poetry fences and
-positions within wikilinks, footnote definitions and nested poetry are
+point ready for its text.  Literal contexts, unclosed verse divs and
+positions within wikilinks, footnote definitions and nested verse are
 rejected.  Widen when the definition would otherwise lie outside the
 accessible restriction.
 See Info node `(heroiclands)Authoring Markup'."
@@ -395,14 +407,14 @@ See Info node `(heroiclands)Authoring Markup'."
                            (equal "]]" (buffer-substring-no-properties (- origin 2) origin)))))
         (user-error "Move outside the wikilink before adding a footnote"))
       (setq mask (heroiclands-authoring--literal-mask))
-      (when (or (get-text-property (1- origin) 'heroiclands-nested-poetry mask)
+      (when (or (get-text-property (1- origin) 'heroiclands-nested-verse mask)
                 (and (> origin 1)
-                     (get-text-property (- origin 2) 'heroiclands-nested-poetry mask)))
-        (user-error "Move outside nested poetry before adding a footnote"))
-      (when (or (get-text-property (1- origin) 'heroiclands-unclosed-poetry mask)
+                     (get-text-property (- origin 2) 'heroiclands-nested-verse mask)))
+        (user-error "Move outside nested verse before adding a footnote"))
+      (when (or (get-text-property (1- origin) 'heroiclands-unclosed-verse mask)
                 (and (> origin 1)
-                     (get-text-property (- origin 2) 'heroiclands-unclosed-poetry mask)))
-        (user-error "Close the poetry fence before adding a footnote"))
+                     (get-text-property (- origin 2) 'heroiclands-unclosed-verse mask)))
+        (user-error "Close the verse div before adding a footnote"))
       (when (or (and (< origin (point-max))
                      (get-text-property (1- origin) 'heroiclands-literal mask))
                 (and (> origin (point-min))

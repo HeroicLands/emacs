@@ -228,7 +228,7 @@
                    "> word[^1]\n>\n> second"
                    "| word[^1] | value |\n| --- | --- |\n| next | row |"
                    "# word[^1]"
-                   "```poetry {form=ballad}\nword[^1]\n\n    second verse\n```"))
+                   "::: {.verse form=ballad}\nword[^1]\n\nsecond stanza\n:::"))
     (dolist (gap '("\n\n" "\n"))
       (let ((following (if (equal gap "\n") "# After." "After.")))
 	(heroiclands-authoring-test--buffer (concat block gap following)
@@ -238,15 +238,50 @@
 			 (concat (replace-regexp-in-string "word\\[\\^1\\]" "word[^1][^2]" block t t)
 				 "\n\n[^2]: \n\n" following))))))))
 
-(ert-deftest heroiclands-authoring-footnote-poetry-numbering-and-unclosed-fence ()
-  (heroiclands-authoring-test--buffer "Word.\n\n```poetry\n    verse[^1]\n```"
+(ert-deftest heroiclands-authoring-footnote-verse-numbering-and-unclosed-div ()
+  (heroiclands-authoring-test--buffer "Word.\n\n::: {.verse}\nverse[^1]\n:::"
     (search-forward "Word")
     (heroiclands-insert-footnote)
     (should (string-prefix-p "Word[^2]." (buffer-string))))
-  (heroiclands-authoring-test--buffer "```poetry\nword"
-    (search-forward "word")
-    (should-error (heroiclands-insert-footnote) :type 'user-error)
-    (should (equal (buffer-string) "```poetry\nword"))))
+  (dolist (text '(":::verse\nword" "::: {.verse lang=en}\nword\n\nsecond stanza"))
+    (heroiclands-authoring-test--buffer text
+      (search-forward "word")
+      (should-error (heroiclands-insert-footnote) :type 'user-error)
+      (should (equal (buffer-string) text)))))
+
+(ert-deftest heroiclands-authoring-footnote-verse-div-forms ()
+  (dolist (opener '("::: {.verse}" "::: {.verse lang=en}" "::: {#a .verse form=lay}"
+                    "::: {lang=en .verse}" ":::verse" ":::verse {lang=en}"))
+    (heroiclands-authoring-test--buffer
+        (concat opener "\nword[^1]\n\nsecond stanza\n:::\nAfter.")
+      (search-forward "word")
+      (heroiclands-insert-footnote)
+      (should (equal (buffer-string)
+                     (concat opener "\nword[^1][^2]\n\nsecond stanza\n:::\n\n[^2]: \n\nAfter."))))))
+
+(ert-deftest heroiclands-authoring-footnote-nested-verse-div-refused ()
+  (dolist (text '("- ::: {.verse}\n  word\n  :::" "- ::: {.verse}\n  word"
+                  "* :::verse\n  word\n  :::" "1. ::: {.verse}\n   word\n   :::"
+                  "1) ::: {.verse}\n   word" "- > ::: {.verse}\n  > word\n  > :::"
+                  "- > ::: {.verse}\n  > word"
+                  "- item\n\n  ::: {.verse}\n  word\n  :::"
+                  "> ::: {.verse}\n> word\n> :::"))
+    (heroiclands-authoring-test--buffer text
+      (search-forward "word")
+      (should-error (heroiclands-insert-footnote) :type 'user-error)
+      (should (equal (buffer-string) text)))))
+
+(ert-deftest heroiclands-authoring-footnote-code-fence-named-verse-is-literal ()
+  (dolist (text '("```verse\nword\n```" "~~~verse\nword\n~~~"))
+    (heroiclands-authoring-test--buffer (concat "Intro.\n\n" text)
+      (search-forward "word")
+      (let ((original (buffer-string)))
+        (should-error (heroiclands-insert-footnote) :type 'user-error)
+        (should (equal (buffer-string) original)))))
+  (heroiclands-authoring-test--buffer "Word.\n\n```verse\n::: {.verse}\n```\nAfter"
+    (search-forward "Word")
+    (heroiclands-insert-footnote)
+    (should (string-prefix-p "Word[^1]." (buffer-string)))))
 
 (ert-deftest heroiclands-authoring-rejects-invalid-wikilink-contexts ()
   (heroiclands-authoring-test--buffer "the [Watch]{.name}"
@@ -263,8 +298,8 @@
     (search-forward "word") (heroiclands-insert-footnote)
     (should (equal (buffer-string) "> quoted word[^1]\nlazy continuation\n\n[^1]: \n\nAfter")))
   (dolist (text '("[^old]: first word\n\n    continued footnote text\n\nAfter"
-                  "```poetry\nword\n```"))
-    (heroiclands-authoring-test--buffer (if (string-prefix-p "```" text) (concat "> " (replace-regexp-in-string "\n" "\n> " text)) text)
+                  "::: {.verse}\nword\n:::"))
+    (heroiclands-authoring-test--buffer (if (string-prefix-p ":::" text) (concat "> " (replace-regexp-in-string "\n" "\n> " text)) text)
       (let ((original (buffer-string)))
 	(search-forward "word")
 	(should-error (heroiclands-insert-footnote) :type 'user-error)
@@ -273,7 +308,7 @@
 (ert-deftest heroiclands-authoring-real-markdown-smoke ()
   (skip-unless (require 'markdown-mode nil t))
   (dolist (case '(("Élan, rest.\n\nAfter" "Élan[^1], rest.\n\n[^1]: \n\nAfter")
-                  ("```poetry {form=ballad}\nÉlan\n\n    verse\n```" "```poetry {form=ballad}\nÉlan[^1]\n\n    verse\n```\n\n[^1]: ")
+                  ("::: {.verse form=ballad}\nÉlan\n\nverse\n:::" "::: {.verse form=ballad}\nÉlan[^1]\n\nverse\n:::\n\n[^1]: ")
                   ("- Élan\n\n    continuation[^1]\n\nAfter" "- Élan[^2]\n\n    continuation[^1]\n\n[^2]: \n\nAfter")))
     (with-temp-buffer
       (markdown-mode)

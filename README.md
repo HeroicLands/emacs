@@ -477,7 +477,7 @@ from both references and definitions, ignoring literal code, comments, and
 frontmatter. It places the reference after the current word and before its
 punctuation, or at point when there is no word. The definition starts at
 column zero after the paragraph, or after its enclosing list, quote, table,
-heading, or poetry block as needed, with point after `[^N]: `:
+heading, or verse div as needed, with point after `[^N]: `:
 
 ```markdown
 A word[^1], followed by prose.
@@ -487,9 +487,11 @@ A word[^1], followed by prose.
 
 Footnote insertion refuses code, comments, YAML frontmatter, existing
 wikilinks, and existing footnote definitions or their continuation lines.
-It also refuses unclosed poetry and poetry nested inside a list or quote,
-leaving the buffer unchanged. Top-level poetry, including attributed poetry,
-places the definition after the closing fence.
+It also refuses an unclosed verse div (`::: {.verse ...}` or `:::verse {...}`)
+and a verse div nested inside a list or quote, leaving the buffer unchanged.
+A top-level verse div places the definition after its closing `:::`, never
+between its stanzas. Backtick and tilde code fences are literal text, whatever
+their info string says.
 
 These commands insert markup. Syntax colouring uses the existing Markdown
 and wikilink support; preview and server diagnostics keep their documented

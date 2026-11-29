@@ -902,7 +902,7 @@ numeric ID, checking both references and definitions.  Literal code,
 comments, and frontmatter do not reserve IDs.  The reference goes after
 the current word, before punctuation; when there is no word, it goes at
 point.  The definition starts at column zero after the paragraph, or after
-its enclosing list, quote, table, heading, or poetry block as needed, with
+its enclosing list, quote, table, heading, or verse div as needed, with
 point after @code{[^N]: }:
 
 @verbatim
@@ -913,9 +913,11 @@ A word[^1], followed by prose.
 
 Footnote insertion refuses code, comments, YAML frontmatter, existing
 wikilinks, and existing footnote definitions or their continuation lines.
-It also refuses unclosed poetry and poetry nested inside a list or quote,
-leaving the buffer unchanged.  Top-level poetry, including attributed
-poetry, places the definition after the closing fence.
+It also refuses an unclosed verse div (@code{::: @{.verse ...@}} or
+@code{:::verse @{...@}}) and a verse div nested inside a list or quote,
+leaving the buffer unchanged.  A top-level verse div places the definition
+after its closing @code{:::}, never between its stanzas.  Backtick and tilde
+code fences are literal text, whatever their info string says.
 
 @section Colouring and validation
 
