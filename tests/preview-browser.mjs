@@ -105,6 +105,55 @@ export async function renderPreview(text, options) {
     });
 });
 
+test("an error that returns html shows the page beside its findings and a clean render clears them", async t => {
+    const root = fixture(t);
+    const install = installFixture(root, `
+export function previewStyles() { return ''; }
+export async function readPreviewCurrentDate() { return '720.1'; }
+export async function renderPreview(text, options) {
+  if (text === 'broken') return {ok:false,html:'<p>recovered</p>',findings:[
+    {file:options.file,line:3,column:7,severity:'error',message:'unsettable run'},
+    {file:options.file,severity:'error',message:'no position'}]};
+  if (text === 'nohtml') return {ok:false,findings:[{file:options.file,severity:'error',message:'no page'}]};
+  if (text === 'throws') throw new Error('renderer exploded');
+  return {ok:true,html:'<p>'+text+'</p>',frontmatter:{},findings:[]};
+}
+`);
+    const browser = await start(t, install, root);
+    const ready = await browser.next();
+    const state = async () => (await fetch(`${ready.url}state`)).json();
+    const note = path.join(root, "note.md");
+    browser.send({ type: "render", generation: 1, text: "first" });
+    assert.equal((await browser.next()).type, "rendered");
+    const first = await state();
+    browser.send({ type: "render", generation: 2, text: "broken" });
+    const broken = await browser.next();
+    assert.equal(broken.type, "rendered");
+    assert.deepEqual(broken.findings, [`${note}:3:7: error: unsettable run`, `${note}: error: no position`]);
+    const shown = await state();
+    assert.equal(shown.body, "<p>recovered</p>");
+    assert.ok(shown.version > first.version);
+    assert.equal(shown.error, `${note}:3:7: error: unsettable run\n${note}: error: no position`);
+    browser.send({ type: "render", generation: 3, text: "after" });
+    assert.deepEqual(await browser.next(), { type: "rendered", generation: 3 });
+    const cleared = await state();
+    assert.equal(cleared.body, "<p>after</p>");
+    assert.equal(cleared.error, "");
+    browser.send({ type: "render", generation: 4, text: "nohtml" });
+    const nohtml = await browser.next();
+    assert.equal(nohtml.type, "error");
+    assert.match(nohtml.message, /error: no page/);
+    const kept = await state();
+    assert.equal(kept.body, cleared.body);
+    assert.equal(kept.version, cleared.version);
+    assert.match(kept.error, /no page/);
+    browser.send({ type: "render", generation: 5, text: "throws" });
+    assert.equal((await browser.next()).type, "error");
+    const thrown = await state();
+    assert.equal(thrown.body, cleared.body);
+    assert.match(thrown.error, /renderer exploded/);
+});
+
 test("missing shared export reports an actionable upgrade error", async t => {
     const root = fixture(t);
     fs.writeFileSync(path.join(root, "package.json"), "{}\n");

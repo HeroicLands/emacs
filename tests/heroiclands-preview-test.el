@@ -63,6 +63,34 @@
         (should (= rendered 2))
         (should (equal messages '("HeroicLands preview: failure 2")))))))
 
+(ert-deftest heroiclands-preview-reports-findings-of-a-rendered-event ()
+  (with-temp-buffer
+    (setq heroiclands-preview-mode t
+          heroiclands-preview--generation 2)
+    (let (messages)
+      (cl-letf (((symbol-function 'message)
+                 (lambda (format-string &rest args)
+                   (push (apply #'format format-string args) messages))))
+        (let ((event (make-hash-table :test 'equal)))
+          (puthash "type" "rendered" event)
+          (puthash "generation" 2 event)
+          (puthash "findings"
+                   (vector "note.md:2:5: error: unsettable run"
+                           "note.md:3: error: second")
+                   event)
+          (heroiclands-preview--event event))
+        (let ((event (make-hash-table :test 'equal)))
+          (puthash "type" "rendered" event)
+          (puthash "generation" 1 event)
+          (puthash "findings" (vector "note.md: error: stale") event)
+          (heroiclands-preview--event event))
+        (let ((event (make-hash-table :test 'equal)))
+          (puthash "type" "rendered" event)
+          (puthash "generation" 2 event)
+          (heroiclands-preview--event event))
+        (should (equal messages
+                       '("HeroicLands preview: note.md:2:5: error: unsettable run\nnote.md:3: error: second")))))))
+
 (ert-deftest heroiclands-preview-accepts-every-project-config-marker ()
   (dolist (marker heroiclands-markers)
     (let ((root (make-temp-file "heroiclands-preview-project-" t)))

@@ -97,6 +97,14 @@ See Info node `(heroiclands)Live Preview'."
          (browse-url heroiclands-preview--url))
        (setq heroiclands-preview--opened t))
      (heroiclands-preview--render))
+    ("rendered"
+     (when-let* ((findings (gethash "findings" event))
+                 ((> (length findings) 0))
+                 ((or (null (gethash "generation" event))
+                      (= (gethash "generation" event)
+                         heroiclands-preview--generation))))
+       (message "HeroicLands preview: %s"
+                (mapconcat #'identity findings "\n"))))
     ("error"
      (when (or (null (gethash "generation" event))
                (= (gethash "generation" event) heroiclands-preview--generation))

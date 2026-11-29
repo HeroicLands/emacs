@@ -972,8 +972,11 @@ supported; executable configuration can perform its own work when imported.
 
 The current buffer is sent three seconds after typing stops. Typing again resets
 the timer and invalidates outstanding work. Unsaved edits need not be written to
-the note or site build directory. Only a completed render replaces the page;
-an error appears above the last good page and in Emacs. The browser preserves
+the note or site build directory. A render that reports an error but still
+produces a page replaces the page, and its findings appear above it, one per
+line as @code{file:line:column: severity: message}, and in Emacs; the next clean
+render clears them. When the renderer fails without producing a page, the error
+appears above the last good page and in Emacs. The browser preserves
 an approximate scroll position. Each note has its own preview; @kbd{C-c h p}
 again stops that renderer. Closing the note buffer stops its renderer too.
 

@@ -82,8 +82,12 @@ Unavailable ages are omitted. Locally available infobox fields appear when
 enabled; set
 `heroiclands-preview-show-infobox` to `nil` in a buffer to hide them. `C-c h P`
 renders immediately without restarting the browser and rereads the project
-current date. Preview never writes to the note or site build directory, and
-links do not navigate.
+current date. A note whose render reports an error stays on the page: the
+preview shows the rendered note with the findings above it, one per line as
+`file:line:column: severity: message`, and echoes them in the minibuffer. The
+next clean render clears them. When the renderer fails without producing a page,
+the last good page stays and the error appears above it. Preview never writes to
+the note or site build directory, and links do not navigate.
 
 **The content index, queryable.** The pinned language server builds it at
 startup and after saves. `C-c h i` refreshes the current project on demand;

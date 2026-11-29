@@ -46,6 +46,13 @@ function send(value) {
     process.stdout.write(`${JSON.stringify(value)}\n`);
 }
 
+function formatFinding(finding) {
+    const location = [finding.file, finding.line, finding.column]
+        .filter(part => part !== undefined && part !== null && part !== "").join(":");
+    return [location, finding.severity, finding.message]
+        .filter(part => part !== undefined && part !== null && part !== "").join(": ");
+}
+
 function htmlPage() {
     return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -99,16 +106,23 @@ async function run() {
             dark: job.dark === true, infobox: job.infobox !== false, file, currentDate,
         });
         if (job.generation !== requested) return;
-        if (!result.ok) {
-            lastError = result.findings.map(f => `${f.file}${f.line ? `:${f.line}` : ""}: ${f.message}`).join("\n");
-            send({ type: "error", generation: job.generation, message: lastError });
+        const findings = (result.findings ?? []).map(formatFinding);
+        const failed = result.ok === false || (result.findings ?? []).some(f => f.severity === "error");
+        const message = failed
+            ? findings.join("\n") || "The preview reported an error"
+            : "";
+        if (typeof result.html !== "string") {
+            lastError = message;
+            if (failed) send({ type: "error", generation: job.generation, message });
             return;
         }
         body = result.html;
         dark = job.dark === true;
-        lastError = "";
+        lastError = message;
         version++;
-        send({ type: "rendered", generation: job.generation });
+        send(failed
+            ? { type: "rendered", generation: job.generation, findings }
+            : { type: "rendered", generation: job.generation });
     } catch (error) {
         if (job.generation === requested) {
             lastError = String(error.message ?? error);
