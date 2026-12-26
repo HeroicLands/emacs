@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: GitHub snapshot
+
+# Publishes this repository to the GitHub repository of the same name as one
+# snapshot commit a day, `Snapshot <YYYY-MM-DD>`, instead of the forge's
+# history. The daily run makes a commit only when the tree of `main` changed
+# since the last snapshot. A run by hand with `mode: backfill` replaces
+# GitHub's history once the push mirror is off. `docs/github-snapshot.md` in
+# `HeroicLands/.github` describes the job.
+
+on:
+    schedule:
+        - cron: "40 6 * * *"
+    workflow_dispatch:
+        inputs:
+            mode:
+                description: daily or backfill
+                required: true
+                default: daily
+            force:
+                description: Force the backfill's push to GitHub
+                type: boolean
+                default: false
+            delete-other-refs:
+                description: Delete the other GitHub refs the backfill lists
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+
+jobs:
+    snapshot:
+        uses: HeroicLands/.github/.gitea/workflows/github-snapshot.yml@c2d4de80d1b8946bba35dbece1f3fc94c5e59fa6 # main
+        with:
+            mode: ${{ inputs.mode || 'daily' }}
+            force: ${{ inputs.force || false }}
+            delete-other-refs: ${{ inputs.delete-other-refs || false }}
+        # By name, never `secrets: inherit`.
+        secrets:
+            GH_PUSH_TOKEN: ${{ secrets.GH_PUSH_TOKEN }}
+            RELEASE_BOT_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
