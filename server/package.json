@@ -3,12 +3,12 @@
   "private": true,
   "version": "0.0.0",
   "dependencies": {
-    "@heroiclands/content-language-server": "0.2.5"
+    "@heroiclands/content-language-server": "0.2.10"
   },
   "overrides": {
     "@heroiclands/content-language-server": {
       "@heroiclands/package-build": {
-        ".": "25.13.18",
+        ".": "25.13.31",
         "minimatch": "^11.0.3"
       }
     }
