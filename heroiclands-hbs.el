@@ -1,15 +1,8 @@
 ;;; heroiclands-hbs.el --- Handlebars helper completion -*- lexical-binding: t; -*-
-;;
-;; Copyright (C) 2026 Tom Rodriguez
-;;
+;; This file is part of HeroicLands.
+;; Copyright (c) 2026-2027 Tom Rodriguez ("Toasty") — <toasty@heroiclands.org>
 ;; SPDX-License-Identifier: GPL-3.0-or-later
-;;
-;; This program is free software: you may redistribute it and/or modify it
-;; under the terms of the GNU General Public License as published by the Free
-;; Software Foundation, either version 3 of the License, or (at your option)
-;; any later version.  It is distributed WITHOUT ANY WARRANTY; without even the
-;; implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-;; See the LICENSE file for details.
+
 ;;
 ;; Completion for `{{helper}}' in SoHL's 483 .hbs templates.
 ;;
